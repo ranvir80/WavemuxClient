@@ -9,9 +9,11 @@ export interface FluxerClientLike {
   on(event: string, listener: (...args: unknown[]) => void): unknown;
   off?(event: string, listener: (...args: unknown[]) => void): unknown;
   removeListener?(event: string, listener: (...args: unknown[]) => void): unknown;
+  sendToGateway?(shardId: number, packet: unknown): unknown;
+  guilds?: { cache?: { get?(id: string): { shardId?: number } | undefined } };
   send?(packet: unknown): unknown;
   ws?: {
-    send?(packet: unknown): unknown;
+    send?(shardIdOrPacket: unknown, packet?: unknown): unknown;
     shards?: Map<number, { send?(packet: unknown): unknown }>;
   };
 }
@@ -71,16 +73,25 @@ export class VoiceStateTracker {
 }
 
 export function createFluxerSend(fluxer: FluxerClientLike): GatewaySendFn {
-  return (_guildId, packet) => {
+  return (guildId, packet) => {
+    const shardId = fluxer.guilds?.cache?.get?.(guildId)?.shardId ?? 0;
+    if (typeof fluxer.sendToGateway === "function") {
+      fluxer.sendToGateway(shardId, packet);
+      return;
+    }
     if (typeof fluxer.send === "function") {
       fluxer.send(packet);
       return;
     }
     if (typeof fluxer.ws?.send === "function") {
-      fluxer.ws.send(packet);
+      if (fluxer.ws.send.length >= 2) {
+        fluxer.ws.send(shardId, packet);
+      } else {
+        fluxer.ws.send(packet);
+      }
       return;
     }
-    const shard = fluxer.ws?.shards?.get(0);
+    const shard = fluxer.ws?.shards?.get(shardId);
     if (typeof shard?.send === "function") {
       shard.send(packet);
       return;
@@ -99,6 +110,12 @@ export function attachFluxerClient(
     onError?: (error: unknown) => void;
   } = {},
 ): () => void {
+  const forward = (packet: IncomingGatewayPacket) => {
+    void wavemux.packetUpdate(packet).catch((err) => {
+      options.onError?.(err);
+    });
+  };
+
   const onRaw = (raw: unknown) => {
     if (!raw || typeof raw !== "object") return;
     const packet = raw as IncomingGatewayPacket;
@@ -117,18 +134,56 @@ export function attachFluxerClient(
       }
     }
 
-    void wavemux.packetUpdate(packet).catch((err) => {
-      options.onError?.(err);
-    });
+    forward(packet);
   };
 
-  fluxer.on("raw", onRaw);
+  const onVoiceStatesSync = (raw: unknown) => {
+    if (!options.tracker || !raw || typeof raw !== "object") return;
+    const payload = raw as {
+      guildId?: string;
+      voiceStates?: GatewayVoiceStateData[];
+    };
+    if (payload.guildId && Array.isArray(payload.voiceStates)) {
+      options.tracker.syncGuild(payload.guildId, payload.voiceStates);
+    }
+  };
+
+  const onVoiceStateUpdate = (raw: unknown) => {
+    if (!raw || typeof raw !== "object") return;
+    const data = raw as GatewayVoiceStateData;
+    options.tracker?.update(data);
+    forward({ t: "VOICE_STATE_UPDATE", d: data });
+  };
+
+  const onVoiceServerUpdate = (raw: unknown) => {
+    if (!raw || typeof raw !== "object") return;
+    forward({ t: "VOICE_SERVER_UPDATE", d: raw });
+  };
+
+  const onVoiceStateAck = (raw: unknown) => {
+    if (!raw || typeof raw !== "object") return;
+    forward({ t: "VOICE_STATE_ACK", d: raw });
+  };
+
+  const listeners: Array<[string, (...args: unknown[]) => void]> = [
+    ["raw", onRaw],
+    ["voiceStatesSync", onVoiceStatesSync],
+    ["voiceStateUpdate", onVoiceStateUpdate],
+    ["voiceServerUpdate", onVoiceServerUpdate],
+    ["voiceStateAck", onVoiceStateAck],
+  ];
+
+  for (const [event, handler] of listeners) {
+    fluxer.on(event, handler);
+  }
 
   return () => {
-    if (typeof fluxer.off === "function") {
-      fluxer.off("raw", onRaw);
-    } else if (typeof fluxer.removeListener === "function") {
-      fluxer.removeListener("raw", onRaw);
+    for (const [event, handler] of listeners) {
+      if (typeof fluxer.off === "function") {
+        fluxer.off(event, handler);
+      } else if (typeof fluxer.removeListener === "function") {
+        fluxer.removeListener(event, handler);
+      }
     }
   };
 }
