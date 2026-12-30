@@ -1,0 +1,74 @@
+{
+  "name": "wavemux-client",
+  "version": "1.0.0",
+  "description": "Lightweight, framework-agnostic TypeScript/Node.js client built natively for WaveMux (Fluxer LiveKit audio server).",
+  "license": "MIT",
+  "author": "Ranvir Pardeshi",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./fluxer": {
+      "import": {
+        "types": "./dist/fluxer.d.ts",
+        "default": "./dist/fluxer.js"
+      },
+      "require": {
+        "types": "./dist/fluxer.d.cts",
+        "default": "./dist/fluxer.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "type-check": "tsc --noEmit",
+    "test": "node --test --test-timeout=10000 --experimental-strip-types tests/*.test.ts",
+    "prepublishOnly": "npm run type-check && npm run build && npm test"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "peerDependencies": {
+    "@fluxerjs/core": ">=3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@fluxerjs/core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/ws": "^8.18.1",
+    "tsup": "^8.5.0",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "wavemux",
+    "fluxer",
+    "livekit",
+    "audio",
+    "music-bot",
+    "voice",
+    "websocket",
+    "typescript"
+  ]
+}
