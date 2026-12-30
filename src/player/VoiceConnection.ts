@@ -41,7 +41,12 @@ export class VoiceConnection {
   }
 
   private get effectiveSessionId(): string | null {
-    return this.sessionId || this.player.client.gatewaySessionId;
+    return (
+      this.sessionId ||
+      this.player.client.gatewaySessionId ||
+      this.connectionId ||
+      this.player.node.sessionId
+    );
   }
 
   public toPayload(): VoiceCredentialsPayload | null {
