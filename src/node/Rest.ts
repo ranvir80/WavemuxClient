@@ -47,6 +47,7 @@ export class Rest {
   private readonly password: string;
   private readonly timeoutMs: number;
   private sessionId: string | null = null;
+  private userId: string | null = null;
 
   constructor(options: RestOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
@@ -62,6 +63,10 @@ export class Rest {
     this.sessionId = sessionId;
   }
 
+  public setUserId(userId: string | null): void {
+    this.userId = userId;
+  }
+
   private requireSessionId(): string {
     if (!this.sessionId) {
       throw new Error("WaveMux session is not ready yet (missing sessionId).");
@@ -74,6 +79,9 @@ export class Rest {
       Authorization: this.password,
       Accept: "application/json, text/plain;q=0.9",
     };
+    if (this.userId) {
+      headers["User-Id"] = this.userId;
+    }
     if (hasBody) {
       headers["Content-Type"] = "application/json";
     }

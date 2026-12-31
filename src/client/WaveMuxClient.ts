@@ -24,7 +24,8 @@ export interface WaveMuxClientOptions {
   nodes: NodeOptions[];
   send: GatewaySendFn;
   clientName?: string;
-  defaultSource?: string;
+  /** Optional default search prefix (e.g. `"jssearch"`, `"youtube"`). When omitted, bare queries use WaveMux's server-side `search.defaultSource` chain. */
+  defaultSource?: string | null;
   resume?: boolean;
   resumeTimeout?: number;
   reconnectTimeoutMs?: number;
@@ -63,7 +64,7 @@ export declare interface WaveMuxClient {
 export class WaveMuxClient extends EventEmitter {
   public readonly nodes = new Map<string, Node>();
   public readonly players = new Map<string, Player>();
-  public readonly defaultSource: string;
+  public readonly defaultSource: string | null;
 
   public userId: string | null = null;
   public gatewaySessionId: string | null = null;
@@ -77,7 +78,7 @@ export class WaveMuxClient extends EventEmitter {
     super();
     this.initialNodes = options.nodes;
     this.sendFn = options.send;
-    this.defaultSource = options.defaultSource ?? "youtube";
+    this.defaultSource = options.defaultSource?.trim() || null;
     this.nodeConfig = {
       resume: options.resume ?? true,
       resumeTimeout: options.resumeTimeout ?? 60,
@@ -235,10 +236,11 @@ export class WaveMuxClient extends EventEmitter {
   ): Promise<LoadResponse<TRequester>> {
     const node = options.node ?? this.getNode();
     const raw = options.query.trim();
+    const sourcePrefix = options.source?.trim() || this.defaultSource;
     const identifier =
-      URL_RE.test(raw) || PREFIX_RE.test(raw)
+      URL_RE.test(raw) || PREFIX_RE.test(raw) || !sourcePrefix
         ? raw
-        : `${options.source ?? this.defaultSource}:${raw}`;
+        : `${sourcePrefix}:${raw}`;
     const result = await node.rest.loadTracks(identifier);
     return new LoadResponse<TRequester>(result, options.requester);
   }

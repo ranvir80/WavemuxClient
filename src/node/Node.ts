@@ -102,6 +102,7 @@ export class Node {
         `WaveMux requires a valid 17-20 digit snowflake User-Id (got ${JSON.stringify(userId)}).`,
       );
     }
+    this.rest.setUserId(userId);
 
     this.clearReconnectTimer();
     this.closingManually = false;
