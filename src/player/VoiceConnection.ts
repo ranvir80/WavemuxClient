@@ -27,6 +27,8 @@ export class VoiceConnection {
   public token: string | null = null;
   public channelId: string | null = null;
   public room: string | null = null;
+  public fluxerVoice: boolean | null = null;
+  public p2p: boolean | null = null;
   public selfMute = false;
   public selfDeaf = true;
 
@@ -59,6 +61,11 @@ export class VoiceConnection {
       sessionId,
       ...(this.channelId ? { channelId: this.channelId } : {}),
       ...(this.room ? { room: this.room } : {}),
+      ...(this.connectionId ? { connectionId: this.connectionId } : {}),
+      ...(this.fluxerVoice === true
+        ? { backend: "fluxer_voice" as const, fluxer_voice: true }
+        : {}),
+      ...(this.p2p === true ? { p2p: true } : {}),
       selfMute: this.selfMute,
       selfDeaf: this.selfDeaf,
     };
@@ -89,6 +96,12 @@ export class VoiceConnection {
       this.player.voiceChannelId = data.channel_id;
     }
     if (data.room !== undefined) this.room = data.room ?? null;
+    if (typeof data.fluxer_voice === "boolean") {
+      this.fluxerVoice = data.fluxer_voice;
+    }
+    if (typeof data.p2p === "boolean") {
+      this.p2p = data.p2p;
+    }
 
     await this.flushIfReady();
   }
@@ -96,6 +109,7 @@ export class VoiceConnection {
   public async setAck(data: { connection_id?: string | null }): Promise<void> {
     if (data.connection_id) {
       this.connectionId = data.connection_id;
+      await this.flushIfReady();
     }
   }
 
@@ -105,6 +119,8 @@ export class VoiceConnection {
     this.token = null;
     this.sessionId = null;
     this.connectionId = null;
+    this.fluxerVoice = null;
+    this.p2p = null;
   }
 
   public async flushIfReady(): Promise<boolean> {

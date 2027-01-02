@@ -204,16 +204,32 @@ describe("wavemux-client", () => {
       });
 
       const voicePatch1 = requests.find((r) => r.url.endsWith("/players/1489002100000043904") && (r.body as { voice?: unknown })?.voice);
-      assert.equal((voicePatch1?.body as { voice: { endpoint: string; sessionId: string } }).voice.endpoint, "wss://voice.fluxer.local");
+      assert.equal((voicePatch1?.body as { voice: { endpoint: string; sessionId: string; connectionId?: string } }).voice.endpoint, "wss://voice.fluxer.local");
       assert.equal((voicePatch1?.body as { voice: { sessionId: string } }).voice.sessionId, "gw_sess_1");
+      assert.equal((voicePatch1?.body as { voice: { connectionId?: string } }).voice.connectionId, "conn_1");
 
       // Rotate token cleanly mid-track.
       await client.packetUpdate({
         t: "VOICE_SERVER_UPDATE",
         d: { guild_id: "1489002100000043904", endpoint: "voice.fluxer.local", token: "jwt_2" },
       });
+      // Switch to Fluxer's new fluxer_voice backend (QUIC/DAVE).
+      await client.packetUpdate({
+        t: "VOICE_SERVER_UPDATE",
+        d: {
+          guild_id: "1489002100000043904",
+          endpoint: "voice.fluxer.local",
+          token: "fv_tok_1",
+          connection_id: "conn_fv_1",
+          fluxer_voice: true,
+        },
+      });
       const voicePatches = requests.filter((r) => r.url.endsWith("/players/1489002100000043904") && (r.body as { voice?: unknown })?.voice);
-      assert.equal(voicePatches.length, 2);
+      assert.equal(voicePatches.length, 3);
+      const fvVoice = (voicePatches[2]?.body as { voice: { backend?: string; fluxer_voice?: boolean; connectionId?: string } }).voice;
+      assert.equal(fvVoice.backend, "fluxer_voice");
+      assert.equal(fvVoice.fluxer_voice, true);
+      assert.equal(fvVoice.connectionId, "conn_fv_1");
 
       const loaded = await client.resolve({ query: "lofi" });
       const track1 = loaded.tracks[0]!;
@@ -263,7 +279,7 @@ describe("wavemux-client", () => {
       // Disconnect packet should carry connection_id and channel_id: null.
       const leave = sentPackets[sentPackets.length - 1] as { d: { channel_id: null; connection_id: string } };
       assert.equal(leave.d.channel_id, null);
-      assert.equal(leave.d.connection_id, "conn_1");
+      assert.equal(leave.d.connection_id, "conn_fv_1");
     } finally {
       await client.destroy();
       wss.close();

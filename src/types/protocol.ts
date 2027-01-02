@@ -130,6 +130,7 @@ export interface NodeInfo {
   voice?: {
     name: string;
     version: string;
+    backends?: string[];
   };
   isWavemux?: boolean;
   sourceManagers: string[];
@@ -156,6 +157,10 @@ export interface VoiceCredentialsPayload {
   sessionId: string;
   channelId?: string | null;
   room?: string | null;
+  connectionId?: string | null;
+  backend?: "livekit" | "fluxer_voice";
+  fluxer_voice?: boolean;
+  p2p?: boolean;
   selfMute?: boolean;
   selfDeaf?: boolean;
 }
@@ -287,6 +292,8 @@ export interface GatewayVoiceServerData {
   endpoint?: string | null;
   token?: string | null;
   room?: string | null;
+  fluxer_voice?: boolean;
+  p2p?: boolean;
 }
 
 export interface GatewayVoiceStateUpdatePacket {
